@@ -1,0 +1,6 @@
+{
+  "name": "PharmaSim",
+  "description": "Simulador interativo de farmacologia (Web App / PWA) com corpo humano virtual PK de 15 órgãos, 30 tipos celulares, hepatócito bioquímico, tabela comparativa de mais de 100 fármacos, voz e DrugBank + IA.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

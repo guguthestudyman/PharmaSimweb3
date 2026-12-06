@@ -1,0 +1,181 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Configurações clínicas e progresso de estudo não sensível do usuário autenticado.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "studyRole": { "type": "string", "enum": ["ESTUDANTE", "RESIDENTE", "CLINICO", "DOCENTE"] },
+        "preferredTheme": { "type": "string", "enum": ["dark", "light"] },
+        "completedCaseIds": { "type": "array", "description": "Lista limitada (<= 40) de IDs de casos clínicos concluídos." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "studyRole", "preferredTheme", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Informações privadas com PII (e-mail, provedores vinculados) isoladas em subcoleção privada.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 254 },
+        "linkedProviders": { "type": "array", "description": "Lista limitada (<= 5) de provedores Firebase Auth vinculados." },
+        "emailVerified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "email", "linkedProviders", "emailVerified", "createdAt", "updatedAt"]
+    },
+    "CustomDrug": {
+      "title": "CustomDrug",
+      "description": "Fármaco personalizado adicionado via IA ou manualmente com simulação molecular exclusiva.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "drugBankId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "molecularFormula": { "type": "string", "maxLength": 120 },
+        "isFeaturedDocDrug": { "type": "boolean" },
+        "isAiGenerated": { "type": "boolean" },
+        "isManualCustom": { "type": "boolean" },
+        "therapeuticArea": { "type": "string", "enum": ["AVANCADOS_DOC", "TUBERCULOSE", "ANTIMICROBIANOS", "SNC", "ENDOCRINOLOGIA", "ONCOLOGIA", "TOXICOLOGIA", "OUTROS_CLINICOS"] },
+        "antimicrobialSubtype": { "type": "string", "enum": ["NONE", "ANTIBIOTICO", "ANTIFUNGICO", "ANTIVIRAL", "ANTIPARASITARIO"] },
+        "drugClass": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "primaryOrgan": { "type": "string", "maxLength": 64 },
+        "targetCellType": { "type": "string", "maxLength": 64 },
+        "route": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "bioavailabilityPercent": { "type": "integer" },
+        "tmaxHours": { "type": "number" },
+        "halfLifeHours": { "type": "number" },
+        "vdLiters": { "type": "number" },
+        "proteinBindingPercent": { "type": "integer" },
+        "clearanceRoute": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "molecularTarget": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "mechanismOfAction": { "type": "string", "minLength": 1, "maxLength": 1800 },
+        "chemicalReaction": { "type": "string", "maxLength": 800 },
+        "cellularEffect": { "type": "string", "maxLength": 1000 },
+        "phase1Pathway": { "type": "string", "maxLength": 400 },
+        "phase1Reaction": { "type": "string", "maxLength": 800 },
+        "phase2Pathway": { "type": "string", "maxLength": 400 },
+        "phase2Reaction": { "type": "string", "maxLength": 800 },
+        "cypRole": { "type": "string", "maxLength": 500 },
+        "activeMetabolites": { "type": "string", "maxLength": 500 },
+        "biliaryRenalSplit": { "type": "string", "maxLength": 240 },
+        "clinicalIndications": { "type": "string", "maxLength": 1200 },
+        "interactionsAndToxicity": { "type": "string", "maxLength": 1400 },
+        "cellBiochemSteps": { "type": "string", "maxLength": 1400 },
+        "drugBankSourceNote": { "type": "string", "maxLength": 240 },
+        "createdAtMillis": { "type": "number" },
+        "customSimulation": { "type": "object", "description": "Especificação exclusiva de simulação molecular em Células Alvo." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "name",
+        "drugBankId",
+        "isFeaturedDocDrug",
+        "isAiGenerated",
+        "therapeuticArea",
+        "antimicrobialSubtype",
+        "drugClass",
+        "primaryOrgan",
+        "targetCellType",
+        "route",
+        "bioavailabilityPercent",
+        "tmaxHours",
+        "halfLifeHours",
+        "vdLiters",
+        "proteinBindingPercent",
+        "clearanceRoute",
+        "molecularTarget",
+        "mechanismOfAction",
+        "createdAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DrugFavorite": {
+      "title": "DrugFavorite",
+      "description": "Marcação de fármaco favorito pertencente ao usuário.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "drugId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "drugName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "therapeuticArea": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "drugId", "drugName", "createdAt", "updatedAt"]
+    },
+    "DrugNote": {
+      "title": "DrugNote",
+      "description": "Anotações clínicas de estudo do usuário vinculadas a um fármaco específico.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "drugId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "drugName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "content": { "type": "string", "maxLength": 4000 },
+        "clinicalPearls": { "type": "string", "maxLength": 1200 },
+        "studyMastery": { "type": "string", "enum": ["REVISAR", "EM_ESTUDO", "DOMINADO"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "drugId", "drugName", "content", "studyMastery", "createdAt", "updatedAt"]
+    },
+    "SavedSimulation": {
+      "title": "SavedSimulation",
+      "description": "Cenário salvo de simulação farmacocinética e politerapia do usuário.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "simId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "drugId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "drugName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "organId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "doseFactor": { "type": "number" },
+        "multiDose": { "type": "boolean" },
+        "intervalHours": { "type": "number" },
+        "coadministeredDrugId": { "type": "string", "maxLength": 128 },
+        "clinicalNote": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "simId", "title", "drugId", "drugName", "organId", "doseFactor", "multiDose", "intervalHours", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfil de preferências de estudo do usuário (somente proprietário)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Dados pessoais/PII privados isolados do usuário (somente proprietário)."
+    },
+    "/users/{userId}/customDrugs/{drugId}": {
+      "schema": { "$ref": "#/entities/CustomDrug" },
+      "description": "Fármacos personalizados adicionados por IA ou manualmente com simulação molecular exclusiva."
+    },
+    "/users/{userId}/favorites/{drugId}": {
+      "schema": { "$ref": "#/entities/DrugFavorite" },
+      "description": "Lista privada de fármacos favoritos do usuário."
+    },
+    "/users/{userId}/drugNotes/{drugId}": {
+      "schema": { "$ref": "#/entities/DrugNote" },
+      "description": "Notas pessoais de estudo por fármaco."
+    },
+    "/users/{userId}/savedSimulations/{simId}": {
+      "schema": { "$ref": "#/entities/SavedSimulation" },
+      "description": "Simulações farmacocinéticas e interações salvas pelo usuário."
+    }
+  }
+}

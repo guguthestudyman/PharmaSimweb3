@@ -1,0 +1,371 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerRead(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBoundedStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidStringArray(arr, maxItems, maxItemLen) {
+      return arr is list
+        && arr.size() <= maxItems
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= maxItemLen));
+    }
+
+    function isValidCustomSimulation(sim) {
+      return sim is map
+        && sim.keys().hasAll([
+          'archetype', 'title', 'targetLabel', 'cofactorLabel', 'reactantLabel',
+          'pathwayLabel', 'outcomeBanner', 'stageLabels', 'accentColor', 'secondaryColor',
+          'cellularFlow', 'interactionMode', 'moleculeShape', 'generatedByAi', 'generatedAtMillis'
+        ])
+        && sim.keys().hasOnly([
+          'archetype', 'title', 'targetLabel', 'cofactorLabel', 'reactantLabel',
+          'pathwayLabel', 'outcomeBanner', 'stageLabels', 'accentColor', 'secondaryColor',
+          'cellularFlow', 'interactionMode', 'moleculeShape', 'generatedByAi', 'generatedAtMillis'
+        ])
+        && isBoundedStr(sim.archetype, 2, 80)
+        && isBoundedStr(sim.title, 2, 220)
+        && isBoundedStr(sim.targetLabel, 1, 140)
+        && isBoundedStr(sim.cofactorLabel, 1, 140)
+        && isBoundedStr(sim.reactantLabel, 1, 140)
+        && isBoundedStr(sim.pathwayLabel, 1, 180)
+        && isBoundedStr(sim.outcomeBanner, 1, 180)
+        && sim.stageLabels is list
+        && sim.stageLabels.size() >= 1
+        && sim.stageLabels.size() <= 3
+        && sim.stageLabels[0] is string
+        && sim.stageLabels[0].size() <= 160
+        && (sim.stageLabels.size() < 2 || (sim.stageLabels[1] is string && sim.stageLabels[1].size() <= 160))
+        && (sim.stageLabels.size() < 3 || (sim.stageLabels[2] is string && sim.stageLabels[2].size() <= 160))
+        && isBoundedStr(sim.accentColor, 4, 24)
+        && isBoundedStr(sim.secondaryColor, 4, 24)
+        && sim.cellularFlow in [
+          'EXTERIOR_TO_MEMBRANE', 'MEMBRANE_TO_CYTOSOL', 'CYTOSOL_TO_NUCLEUS',
+          'CYTOSOL_TO_MITOCHONDRIA', 'PATHOGEN_ENVELOPE_TO_CORE',
+          'VESICLE_EXOCYTOSIS', 'SYNAPTIC_CLEFT_MODULATION'
+        ]
+        && sim.interactionMode in [
+          'INHIBITION', 'ACTIVATION', 'ALLOSTERIC_PAM',
+          'COVALENT_BLOCK', 'PORE_LYSIS', 'GENE_SILENCING'
+        ]
+        && sim.moleculeShape in [
+          'HEX_SMALL', 'ANTIBODY_Y', 'PEPTIDE_CHAIN', 'ION_COMPLEX', 'PRODRUG_RING'
+        ]
+        && sim.generatedByAi is bool
+        && (sim.generatedAtMillis is int || sim.generatedAtMillis is float);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'studyRole', 'preferredTheme', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayName', 'studyRole', 'preferredTheme',
+          'completedCaseIds', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isBoundedStr(data.displayName, 1, 120)
+        && data.studyRole in ['ESTUDANTE', 'RESIDENTE', 'CLINICO', 'DOCENTE']
+        && data.preferredTheme in ['dark', 'light']
+        && (!('completedCaseIds' in data) || isValidStringArray(data.completedCaseIds, 40, 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'email', 'linkedProviders', 'emailVerified', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'email', 'linkedProviders', 'emailVerified', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isBoundedStr(data.email, 3, 254)
+        && isValidStringArray(data.linkedProviders, 5, 64)
+        && data.emailVerified is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomDrug(data, userId, drugId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'name', 'drugBankId', 'isFeaturedDocDrug', 'isAiGenerated',
+          'therapeuticArea', 'antimicrobialSubtype', 'drugClass', 'primaryOrgan',
+          'targetCellType', 'route', 'bioavailabilityPercent', 'tmaxHours',
+          'halfLifeHours', 'vdLiters', 'proteinBindingPercent', 'clearanceRoute',
+          'molecularTarget', 'mechanismOfAction', 'createdAtMillis', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'name', 'drugBankId', 'molecularFormula',
+          'isFeaturedDocDrug', 'isAiGenerated', 'isManualCustom',
+          'therapeuticArea', 'antimicrobialSubtype', 'drugClass', 'primaryOrgan',
+          'targetCellType', 'route', 'bioavailabilityPercent', 'tmaxHours',
+          'halfLifeHours', 'vdLiters', 'proteinBindingPercent', 'clearanceRoute',
+          'molecularTarget', 'mechanismOfAction', 'chemicalReaction', 'cellularEffect',
+          'phase1Pathway', 'phase1Reaction', 'phase2Pathway', 'phase2Reaction',
+          'cypRole', 'activeMetabolites', 'biliaryRenalSplit', 'clinicalIndications',
+          'interactionsAndToxicity', 'cellBiochemSteps', 'drugBankSourceNote',
+          'createdAtMillis', 'customSimulation', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.id == drugId
+        && isBoundedStr(data.name, 1, 160)
+        && isBoundedStr(data.drugBankId, 1, 64)
+        && (!('molecularFormula' in data) || isBoundedStr(data.molecularFormula, 0, 120))
+        && data.isFeaturedDocDrug == false
+        && data.isAiGenerated is bool
+        && (!('isManualCustom' in data) || data.isManualCustom is bool)
+        && data.therapeuticArea in [
+          'AVANCADOS_DOC', 'TUBERCULOSE', 'ANTIMICROBIANOS', 'SNC',
+          'ENDOCRINOLOGIA', 'ONCOLOGIA', 'TOXICOLOGIA', 'OUTROS_CLINICOS'
+        ]
+        && data.antimicrobialSubtype in [
+          'NONE', 'ANTIBIOTICO', 'ANTIFUNGICO', 'ANTIVIRAL', 'ANTIPARASITARIO'
+        ]
+        && isBoundedStr(data.drugClass, 1, 200)
+        && isBoundedStr(data.primaryOrgan, 2, 64)
+        && isBoundedStr(data.targetCellType, 2, 64)
+        && isBoundedStr(data.route, 1, 80)
+        && data.bioavailabilityPercent is int && data.bioavailabilityPercent >= 0 && data.bioavailabilityPercent <= 100
+        && (data.tmaxHours is int || data.tmaxHours is float) && data.tmaxHours >= 0 && data.tmaxHours <= 240
+        && (data.halfLifeHours is int || data.halfLifeHours is float) && data.halfLifeHours > 0 && data.halfLifeHours <= 5000
+        && (data.vdLiters is int || data.vdLiters is float) && data.vdLiters >= 0 && data.vdLiters <= 100000
+        && data.proteinBindingPercent is int && data.proteinBindingPercent >= 0 && data.proteinBindingPercent <= 100
+        && isBoundedStr(data.clearanceRoute, 1, 240)
+        && isBoundedStr(data.molecularTarget, 1, 300)
+        && isBoundedStr(data.mechanismOfAction, 1, 1800)
+        && (!('chemicalReaction' in data) || isBoundedStr(data.chemicalReaction, 0, 800))
+        && (!('cellularEffect' in data) || isBoundedStr(data.cellularEffect, 0, 1000))
+        && (!('phase1Pathway' in data) || isBoundedStr(data.phase1Pathway, 0, 400))
+        && (!('phase1Reaction' in data) || isBoundedStr(data.phase1Reaction, 0, 800))
+        && (!('phase2Pathway' in data) || isBoundedStr(data.phase2Pathway, 0, 400))
+        && (!('phase2Reaction' in data) || isBoundedStr(data.phase2Reaction, 0, 800))
+        && (!('cypRole' in data) || isBoundedStr(data.cypRole, 0, 500))
+        && (!('activeMetabolites' in data) || isBoundedStr(data.activeMetabolites, 0, 500))
+        && (!('biliaryRenalSplit' in data) || isBoundedStr(data.biliaryRenalSplit, 0, 240))
+        && (!('clinicalIndications' in data) || isBoundedStr(data.clinicalIndications, 0, 1200))
+        && (!('interactionsAndToxicity' in data) || isBoundedStr(data.interactionsAndToxicity, 0, 1400))
+        && (!('cellBiochemSteps' in data) || isBoundedStr(data.cellBiochemSteps, 0, 1400))
+        && (!('drugBankSourceNote' in data) || isBoundedStr(data.drugBankSourceNote, 0, 240))
+        && (data.createdAtMillis is int || data.createdAtMillis is float)
+        && (!('customSimulation' in data) || isValidCustomSimulation(data.customSimulation))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFavorite(data, userId, drugId) {
+      return data.keys().hasAll(['ownerId', 'drugId', 'drugName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'drugId', 'drugName', 'therapeuticArea', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && data.drugId == drugId
+        && isBoundedStr(data.drugName, 1, 160)
+        && (!('therapeuticArea' in data) || isBoundedStr(data.therapeuticArea, 1, 64))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDrugNote(data, userId, drugId) {
+      return data.keys().hasAll(['ownerId', 'drugId', 'drugName', 'content', 'studyMastery', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'drugId', 'drugName', 'content', 'clinicalPearls', 'studyMastery', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && data.drugId == drugId
+        && isBoundedStr(data.drugName, 1, 160)
+        && isBoundedStr(data.content, 0, 4000)
+        && (!('clinicalPearls' in data) || isBoundedStr(data.clinicalPearls, 0, 1200))
+        && data.studyMastery in ['REVISAR', 'EM_ESTUDO', 'DOMINADO']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedSimulation(data, userId, simId) {
+      return data.keys().hasAll([
+          'ownerId', 'simId', 'title', 'drugId', 'drugName', 'organId',
+          'doseFactor', 'multiDose', 'intervalHours', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'simId', 'title', 'drugId', 'drugName', 'organId',
+          'doseFactor', 'multiDose', 'intervalHours', 'coadministeredDrugId',
+          'clinicalNote', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && data.simId == simId
+        && isBoundedStr(data.title, 1, 160)
+        && isBoundedStr(data.drugId, 1, 128)
+        && isBoundedStr(data.drugName, 1, 160)
+        && isBoundedStr(data.organId, 1, 64)
+        && (data.doseFactor is int || data.doseFactor is float) && data.doseFactor >= 0.25 && data.doseFactor <= 5.0
+        && data.multiDose is bool
+        && (data.intervalHours is int || data.intervalHours is float) && data.intervalHours >= 1 && data.intervalHours <= 168
+        && (!('coadministeredDrugId' in data) || isBoundedStr(data.coadministeredDrugId, 0, 128))
+        && (!('clinicalNote' in data) || isBoundedStr(data.clinicalNote, 0, 800))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwnerRead(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'studyRole', 'preferredTheme', 'completedCaseIds', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && docId == 'info' && isOwnerRead(userId);
+        allow list: if false;
+        allow create: if isValidId(userId) && isValidId(docId) && docId == 'info'
+          && isVerifiedOwner(userId)
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId) && docId == 'info'
+          && isVerifiedOwner(userId)
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'email', 'linkedProviders', 'emailVerified', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(docId) && docId == 'info' && isVerifiedOwner(userId);
+      }
+
+      match /customDrugs/{drugId} {
+        allow get: if isValidId(userId) && isValidId(drugId) && isOwnerRead(userId);
+        allow list: if isOwnerRead(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(drugId)
+          && isVerifiedOwner(userId)
+          && isValidCustomDrug(incoming(), userId, drugId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(drugId)
+          && isVerifiedOwner(userId)
+          && isValidCustomDrug(incoming(), userId, drugId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'customSimulation', 'cellBiochemSteps', 'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'drugBankId', 'molecularFormula', 'therapeuticArea', 'antimicrobialSubtype',
+              'drugClass', 'primaryOrgan', 'targetCellType', 'route', 'bioavailabilityPercent',
+              'tmaxHours', 'halfLifeHours', 'vdLiters', 'proteinBindingPercent', 'clearanceRoute',
+              'molecularTarget', 'mechanismOfAction', 'chemicalReaction', 'cellularEffect',
+              'phase1Pathway', 'phase1Reaction', 'phase2Pathway', 'phase2Reaction', 'cypRole',
+              'activeMetabolites', 'biliaryRenalSplit', 'clinicalIndications',
+              'interactionsAndToxicity', 'cellBiochemSteps', 'drugBankSourceNote',
+              'customSimulation', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(drugId) && isVerifiedOwner(userId);
+      }
+
+      match /favorites/{drugId} {
+        allow get: if isValidId(userId) && isValidId(drugId) && isOwnerRead(userId);
+        allow list: if isOwnerRead(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(drugId)
+          && isVerifiedOwner(userId)
+          && isValidFavorite(incoming(), userId, drugId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(drugId)
+          && isVerifiedOwner(userId)
+          && isValidFavorite(incoming(), userId, drugId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().drugId == existing().drugId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['drugName', 'therapeuticArea', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(drugId) && isVerifiedOwner(userId);
+      }
+
+      match /drugNotes/{drugId} {
+        allow get: if isValidId(userId) && isValidId(drugId) && isOwnerRead(userId);
+        allow list: if isOwnerRead(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(drugId)
+          && isVerifiedOwner(userId)
+          && isValidDrugNote(incoming(), userId, drugId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(drugId)
+          && isVerifiedOwner(userId)
+          && isValidDrugNote(incoming(), userId, drugId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().drugId == existing().drugId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'drugName', 'content', 'clinicalPearls', 'studyMastery', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(drugId) && isVerifiedOwner(userId);
+      }
+
+      match /savedSimulations/{simId} {
+        allow get: if isValidId(userId) && isValidId(simId) && isOwnerRead(userId);
+        allow list: if isOwnerRead(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(simId)
+          && isVerifiedOwner(userId)
+          && isValidSavedSimulation(incoming(), userId, simId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(simId)
+          && isVerifiedOwner(userId)
+          && isValidSavedSimulation(incoming(), userId, simId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().simId == existing().simId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'drugId', 'drugName', 'organId', 'doseFactor', 'multiDose',
+            'intervalHours', 'coadministeredDrugId', 'clinicalNote', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(simId) && isVerifiedOwner(userId);
+      }
+    }
+  }
+}
